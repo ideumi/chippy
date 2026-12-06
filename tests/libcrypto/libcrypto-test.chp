@@ -1,0 +1,124 @@
+#!/usr/bin/chippy
+#
+# tests - libcrypto-test.chp
+#
+
+load("libtest.chh");
+load("libcrypto.chh");
+
+func TestAesGcmRoundtrip()
+{
+	var key = rand(32);
+	var data = b[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
+		19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
+
+	var encrypted = AesGcmEncrypt(key, data, b[]);
+
+	if iserr(encrypted) { return TESTFAIL; }
+
+	if not AssertLen(encrypted, len(data) + 28) { return TESTFAIL; }
+
+	var decrypted = AesGcmDecrypt(key, encrypted, b[]);
+
+	if iserr(decrypted) { return TESTFAIL; }
+
+	if not Assert(decrypted, data) { return TESTFAIL; }
+}
+
+func TestAesGcmFailures()
+{
+	var key = rand(32);
+	var wrongKey = rand(32);
+	var data = b[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+
+	var encrypted = AesGcmEncrypt(key, data, b[]);
+
+	if iserr(encrypted) { return TESTFAIL; }
+
+	if not AssertErr(AesGcmDecrypt(wrongKey, encrypted, b[]))
+	{
+		return TESTFAIL;
+	}
+
+	var tampered = pack(unpack(encrypted));
+
+	tampered[len(tampered)] = tampered[len(tampered)] bxor 255;
+
+	if not AssertErr(AesGcmDecrypt(key, tampered, b[])) { return TESTFAIL; }
+
+	if not AssertErr(AesGcmDecrypt(key, b[1, 2, 3], b[])) { return TESTFAIL; }
+
+	var headerOnly = b[];
+
+	for index = 1 to 28 { headerOnly = headerOnly + b[1]; }
+
+	if not AssertErr(AesGcmDecrypt(key, headerOnly, b[])) { return TESTFAIL; }
+
+	var emptyEnc = AesGcmEncrypt(key, b[], b[]);
+
+	if iserr(emptyEnc) { return TESTFAIL; }
+
+	if not Assert(AesGcmDecrypt(key, emptyEnc, b[]), b[]) { return TESTFAIL; }
+}
+
+func TestAesGcmAad()
+{
+	var key = rand(32);
+	var data = b[1, 2, 3, 4, 5, 6, 7, 8];
+	var aad = b[9, 8, 7, 6, 5, 4, 3, 2, 1];
+
+	var encrypted = AesGcmEncrypt(key, data, aad);
+
+	if iserr(encrypted) { return TESTFAIL; }
+
+	if not AssertLen(encrypted, len(data) + 28) { return TESTFAIL; }
+
+	if not Assert(AesGcmDecrypt(key, encrypted, aad), data) { return TESTFAIL; }
+
+	if not AssertErr(AesGcmDecrypt(key, encrypted, b[])) { return TESTFAIL; }
+
+	if not AssertErr(AesGcmDecrypt(key, encrypted, b[9, 8, 7, 6, 5, 4, 3, 2, 0]))
+	{
+		return TESTFAIL;
+	}
+}
+
+func TestArgon2idRoundtrip()
+{
+	var key = Argon2id("correct horse battery staple",
+		b[1, 2, 3, 4, 5, 6, 7, 8], 2, 256, 1, 32);
+
+	if iserr(key) { return TESTFAIL; }
+
+	if not AssertLen(key, 32) { return TESTFAIL; }
+
+	if not Assert(key, Argon2id("correct horse battery staple",
+			b[1, 2, 3, 4, 5, 6, 7, 8], 2, 256, 1, 32))
+	{
+		return TESTFAIL;
+	}
+
+	var expected = b[88, 236, 103, 37, 249, 56, 157, 172, 236, 76, 104, 40, 211,
+		184, 240, 6, 74, 212, 216, 157, 33, 20, 194, 8, 201, 241, 9, 39, 114, 131,
+		232, 186];
+
+	if not Assert(key, expected) { return TESTFAIL; }
+
+	var minKey = Argon2id("pw", b[1, 2, 3], 1, 8, 1, 16);
+
+	if iserr(minKey) { return TESTFAIL; }
+
+	if not AssertLen(minKey, 16) { return TESTFAIL; }
+
+	var roundedKey = Argon2id("pw", b[1, 2, 3], 1, 10, 1, 16);
+
+	if iserr(roundedKey) { return TESTFAIL; }
+
+	if not AssertLen(roundedKey, 16) { return TESTFAIL; }
+
+	var rfcKey = Argon2id("pw", b[1, 2, 3, 4, 5, 6, 7, 8], 3, 65536, 4, 32);
+
+	if iserr(rfcKey) { return TESTFAIL; }
+
+	if not AssertLen(rfcKey, 32) { return TESTFAIL; }
+}
