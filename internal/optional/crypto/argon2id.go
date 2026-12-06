@@ -18,13 +18,13 @@ import (
 
 const (
 	argon2idTimeCostMin        = 1               // RFC 9106: t is at least 1
-	argon2idTimeCostMax        = 100             // dos cap, RFC allows up to 2^32-1
+	argon2idTimeCostMax        = 100             // DoS cap: RFC allows up to 2^32-1
 	argon2idThreadsMin         = 1               // RFC 9106: p is at least 1
 	argon2idThreadsMax         = 255             // Go: x/crypto's IDKey takes threads as a uint8
 	argon2idKeyLenMin          = 4               // RFC 9106: tag length is at least 4 bytes
-	argon2idKeyLenMax          = 64 * 1024       // dos cap, RFC allows up to 2^32-1
+	argon2idKeyLenMax          = 64 * 1024       // DoS cap: RFC allows up to 2^32-1
 	argon2idMinMemoryPerThread = 8               // RFC 9106: m >= 8p
-	argon2idMemoryMaxKiB       = 2 * 1024 * 1024 // dos cap, RFC allows up to 2^32-1 KiB
+	argon2idMemoryMaxKiB       = 2 * 1024 * 1024 // DoS cap: RFC allows up to 2^32-1 KiB
 )
 
 func argon2idFunction(args []values.Value, ctx values.Ctx) values.RuntimeResult {
