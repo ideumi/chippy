@@ -20,8 +20,12 @@ func Handler(state, request)
 	var path = request["path"];
 	var peer = request["remoteIp"] + ":" + str(request["remotePort"]);
 	var sni = request["serverName"];
+	var version = request["version"];
+	var cipherSuite = request["cipherSuite"];
+	var group = request["group"];
 
 	Println("Request: " + method + " " + path + " from " + peer + " (SNI: " + sni + ")");
+	Println("TLS: " + version + " / " + cipherSuite + " / " + group);
 
 	var html = "<html><body>";
 	html = html + "<h1>libhttp.chh HTTPS Server</h1>";
@@ -29,6 +33,9 @@ func Handler(state, request)
 	html = html + "<p>Path: " + path + "</p>";
 	html = html + "<p>Peer: " + peer + "</p>";
 	html = html + "<p>SNI: " + sni + "</p>";
+	html = html + "<p>TLS Version: " + version + "</p>";
+	html = html + "<p>Cipher Suite: " + cipherSuite + "</p>";
+	html = html + "<p>Group: " + group + "</p>";
 	html = html + "<p>Time: " + str(time()) + "</p>";
 	html = html + "</body></html>";
 

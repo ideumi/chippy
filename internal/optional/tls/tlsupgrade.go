@@ -18,10 +18,10 @@ import (
 func tlsupgradeFunction(args []values.Value, ctx values.Ctx) values.RuntimeResult {
 	res := values.NewRuntimeResult()
 
-	if len(args) != 3 {
+	if len(args) != 4 {
 		return res.Fail(
 			shared.Errors.InvalidArgCountWithHint(
-				optional.Prefixed(OptionalName, "upgrade"), 3, "socketHandle, certPath, keyPath"))
+				optional.Prefixed(OptionalName, "upgrade"), 4, "socketHandle, certPath, keyPath, forceTls13"))
 	}
 
 	handleNum := args[0]
@@ -47,6 +47,16 @@ func tlsupgradeFunction(args []values.Value, ctx values.Ctx) values.RuntimeResul
 			shared.Errors.InvalidArgTypePositionalWithHint(
 				optional.Prefixed(OptionalName, "upgrade"), shared.PositionThird, shared.TypeString, "keyPath"))
 	}
+
+	forceTls13Arg := args[3]
+
+	if !forceTls13Arg.IsNumber() {
+		return res.FailAt(4,
+			shared.Errors.InvalidArgTypePositionalWithHint(
+				optional.Prefixed(OptionalName, "upgrade"), shared.PositionFourth, shared.TypeNumber, "forceTls13"))
+	}
+
+	forceTls13 := forceTls13Arg.IsTrue()
 
 	handle64, err := handleNum.AsInt()
 
@@ -84,6 +94,8 @@ func tlsupgradeFunction(args []values.Value, ctx values.Ctx) values.RuntimeResul
 	tlsConfig := &tls.Config{
 		Certificates: []tls.Certificate{cert},
 	}
+
+	applyVersionPolicy(tlsConfig, forceTls13)
 
 	tlsConn := tls.Server(socket.Conn, tlsConfig)
 

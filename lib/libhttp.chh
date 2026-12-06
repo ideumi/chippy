@@ -993,8 +993,9 @@ func _HttpConnectionReaper_()
 # Per-connection actor. An empty ''certPath'' serves plain HTTP, otherwise the
 # socket upgrades to TLS and a failed handshake drops the connection. The
 # ''request'' given to ''handler'' has ''"remoteIp"'' and ''"remotePort"''.
-# Over TLS it also has ''"serverName"''. A handler that returns ''err'' becomes
-# a 500. The connection closes on every path. Returns ''ok''.
+# Over TLS it also has ''"serverName"'', ''"version"'', ''"cipherSuite"'' and
+# ''"group"''. A handler that returns ''err'' becomes 500. The connection closes
+# on every path. Returns ''ok''.
 
 func _HttpConnectionWorker_(handler, state, certPath, keyPath)
 {
@@ -1040,7 +1041,13 @@ func _HttpConnectionWorker_(handler, state, certPath, keyPath)
 	request["remoteIp"] = info["remoteIp"];
 	request["remotePort"] = info["remotePort"];
 
-	if isTLS { request["serverName"] = info["serverName"]; }
+	if isTLS
+	{
+		request["serverName"] = info["serverName"];
+		request["version"] = info["version"];
+		request["cipherSuite"] = info["cipherSuite"];
+		request["group"] = info["group"];
+	}
 
 	var response = handler(state, request);
 
@@ -1128,7 +1135,7 @@ func HttpServe(port, handler, state)
 }
 
 #@ <HttpServeTLS(port, certPath, keyPath, handler, state)>
-#@ V-1.0.3 (2026-08-11)
+#@ V-1.0.4 (2026-12-06)
 #@
 #@ *!!WARNING!!: This server is intended for LOCAL USAGE IN TRUSTED NETWORKS,*
 #@ *DEVELOPMENT AND TESTING ONLY. DO NOT expose this to the public internet*
@@ -1148,6 +1155,9 @@ func HttpServe(port, handler, state)
 #@ - ''"remoteIp"'' (String): the peer IP address
 #@ - ''"remotePort"'' (Number): the peer port
 #@ - ''"serverName"'' (String): the server name or ''""'' when not set
+#@ - ''"version"'' (String): the negotiated version, either ''TLSV12'' or ''TLSV13'' (libtls.chh)
+#@ - ''"cipherSuite"'' (String): the negotiated cipher suite
+#@ - ''"group"'' (String): the negotiated supported group
 
 func HttpServeTLS(port, certPath, keyPath, handler, state)
 {

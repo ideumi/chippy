@@ -10,6 +10,7 @@ import (
 	"chip-go/internal/builtins/shared"
 	"chip-go/internal/optional"
 	"chip-go/internal/values"
+	"crypto/tls"
 	"net"
 	"strconv"
 )
@@ -59,20 +60,39 @@ func tlsinfoFunction(args []values.Value, ctx values.Ctx) values.RuntimeResult {
 		"remoteIp",
 		"remotePort",
 		"serverName",
+		"version",
+		"cipherSuite",
+		"group",
 	}
 
 	entries := map[string]values.Value{
-		"mode":       values.NewString("tls-" + tlsHandle.Mode),
-		"localIp":    values.NewString(localIp),
-		"localPort":  values.NewNumber(localPort),
-		"remoteIp":   values.NewString(remoteIp),
-		"remotePort": values.NewNumber(remotePort),
-		"serverName": values.NewString(state.ServerName),
+		"mode":        values.NewString("tls-" + tlsHandle.Mode),
+		"localIp":     values.NewString(localIp),
+		"localPort":   values.NewNumber(localPort),
+		"remoteIp":    values.NewString(remoteIp),
+		"remotePort":  values.NewNumber(remotePort),
+		"serverName":  values.NewString(state.ServerName),
+		"version":     values.NewString(tlsVersionName(state.Version)),
+		"cipherSuite": values.NewString(tls.CipherSuiteName(state.CipherSuite)),
+		"group":       values.NewString(state.CurveID.String()),
 	}
 
 	result := values.NewMapFromEntries(keys, entries)
 
 	return res.Success(result)
+}
+
+func tlsVersionName(version uint16) string {
+	// These range technically from VersionSSL30 to VersionTLS13, but we can only
+	// reach those two
+	switch version {
+	case tls.VersionTLS12:
+		return "TLSv1.2"
+	case tls.VersionTLS13:
+		return "TLSv1.3"
+	default:
+		return ""
+	}
 }
 
 func tlsAddrToIPPort(addr net.Addr) (string, int) {
