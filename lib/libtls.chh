@@ -24,18 +24,6 @@ var TLSCLIENT = "tls-client";
 
 var TLSFORCE13 = true;
 
-#@ <TLSV12>
-#@ (2026-12-06)
-#@ The ''"version"'' value for a TLS 1.2 connection. See ''TlsInfo(handle)''
-
-var TLSV12 = "TLSv1.2";
-
-#@ <TLSV13>
-#@ (2026-12-06)
-#@ The ''"version"'' value for a TLS 1.3 connection. See ''TlsInfo(handle)''
-
-var TLSV13 = "TLSv1.3";
-
 #@ <TlsOpen(host, port, verify)>
 #@ V-1.0.1 (2026-12-06)
 #@
@@ -113,9 +101,10 @@ func TlsUpgrade(socketHandle, certPath, keyPath)
 }
 
 #@ <TlsInfo(handle)>
-#@ V-1.0.1 (2026-12-06)
+#@ V-1.0.1 (2026-12-08)
 #@
-#@ Returns connection information for the open TLS ''handle'' as a map.
+#@ Returns connection information for the open TLS ''handle'' as a map, or ''err''
+#@ on failure.
 #@
 #@ *Map fields:*
 #@ - ''"mode"'' (String): ''TLSSERVER'' or ''TLSCLIENT''
@@ -124,7 +113,7 @@ func TlsUpgrade(socketHandle, certPath, keyPath)
 #@ - ''"remoteIp"'' (String): the peer IP address
 #@ - ''"remotePort"'' (Number): the peer port
 #@ - ''"serverName"'' (String): the server name or ''""'' when not set
-#@ - ''"version"'' (String): the negotiated version, either ''TLSV12'' or ''TLSV13''
+#@ - ''"version"'' (Number): the negotiated version, either 1.2 or 1.3
 #@ - ''"cipherSuite"'' (String): the negotiated cipher suite
 #@ - ''"group"'' (String): the negotiated supported group
 

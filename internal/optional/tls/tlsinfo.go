@@ -8,9 +8,11 @@ package tls
 
 import (
 	"chip-go/internal/builtins/shared"
+	"chip-go/internal/constants"
 	"chip-go/internal/optional"
 	"chip-go/internal/values"
 	"crypto/tls"
+	"fmt"
 	"net"
 	"strconv"
 )
@@ -48,10 +50,31 @@ func tlsinfoFunction(args []values.Value, ctx values.Ctx) values.RuntimeResult {
 		return res.FailAt(1, shared.Errors.InvalidValue("TLS connection is closed"))
 	}
 
-	localIp, localPort := tlsAddrToIPPort(tlsHandle.Conn.LocalAddr())
-	remoteIp, remotePort := tlsAddrToIPPort(tlsHandle.Conn.RemoteAddr())
+	localIp, localPort, err := tlsAddrToIPPort(tlsHandle.Conn.LocalAddr())
+
+	if err != nil {
+		return res.Success(values.NewString(constants.STR_ERR))
+	}
+
+	remoteIp, remotePort, err := tlsAddrToIPPort(tlsHandle.Conn.RemoteAddr())
+
+	if err != nil {
+		return res.Success(values.NewString(constants.STR_ERR))
+	}
 
 	state := tlsHandle.Conn.ConnectionState()
+
+	versionNum, err := tlsVersionNumber(state.Version)
+
+	if err != nil {
+		return res.Success(values.NewString(constants.STR_ERR))
+	}
+
+	cipherSuite := tls.CipherSuiteName(state.CipherSuite)
+
+	if cipherSuite == "" {
+		return res.Success(values.NewString(constants.STR_ERR))
+	}
 
 	keys := []string{
 		"mode",
@@ -72,8 +95,8 @@ func tlsinfoFunction(args []values.Value, ctx values.Ctx) values.RuntimeResult {
 		"remoteIp":    values.NewString(remoteIp),
 		"remotePort":  values.NewNumber(remotePort),
 		"serverName":  values.NewString(state.ServerName),
-		"version":     values.NewString(tlsVersionName(state.Version)),
-		"cipherSuite": values.NewString(tls.CipherSuiteName(state.CipherSuite)),
+		"version":     versionNum,
+		"cipherSuite": values.NewString(cipherSuite),
 		"group":       values.NewString(state.CurveID.String()),
 	}
 
@@ -82,44 +105,44 @@ func tlsinfoFunction(args []values.Value, ctx values.Ctx) values.RuntimeResult {
 	return res.Success(result)
 }
 
-func tlsVersionName(version uint16) string {
-	// These range technically from VersionSSL30 to VersionTLS13, but we can only
-	// reach those two
+func tlsVersionNumber(version uint16) (values.Value, error) {
+	// These range technically from VersionSSL30 to VersionTLS13, but we can
+	// only reach those two
 	switch version {
 	case tls.VersionTLS12:
-		return "TLSv1.2"
+		return values.NewNumberFromFloat(1.2)
 	case tls.VersionTLS13:
-		return "TLSv1.3"
+		return values.NewNumberFromFloat(1.3)
 	default:
-		return ""
+		return values.Value{}, fmt.Errorf("Unknown TLS version: %d", version)
 	}
 }
 
-func tlsAddrToIPPort(addr net.Addr) (string, int) {
+func tlsAddrToIPPort(addr net.Addr) (string, int, error) {
 	if addr == nil {
-		return "", 0
+		return "", 0, fmt.Errorf("TLS address is unavailable")
 	}
 
 	switch typed := addr.(type) {
 
 	case *net.TCPAddr:
-		return typed.IP.String(), typed.Port
+		return typed.IP.String(), typed.Port, nil
 
 	case *net.UDPAddr:
-		return typed.IP.String(), typed.Port
+		return typed.IP.String(), typed.Port, nil
 	}
 
 	host, portStr, err := net.SplitHostPort(addr.String())
 
 	if err != nil {
-		return addr.String(), 0
+		return "", 0, fmt.Errorf("Cannot parse TLS address: %s", addr.String())
 	}
 
 	port, err := strconv.Atoi(portStr)
 
 	if err != nil {
-		return host, 0
+		return "", 0, fmt.Errorf("Cannot parse TLS port: %s", portStr)
 	}
 
-	return host, port
+	return host, port, nil
 }
