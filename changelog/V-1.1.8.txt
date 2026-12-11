@@ -26,6 +26,7 @@ What's New:
 		- server/tls updated to display version, cipherSuite and group
 
 	- other:
+		- go.mod bumped to 1.27.5
 		- some consistency fixes
 		- upgraded modules
 
