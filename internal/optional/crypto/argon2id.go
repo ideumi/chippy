@@ -78,22 +78,22 @@ func argon2idFunction(args []values.Value, ctx values.Ctx) values.RuntimeResult 
 	}
 
 	if timeRaw < argon2idTimeCostMin || timeRaw > argon2idTimeCostMax {
-		return res.FailAt(3, shared.Errors.InvalidValue("timeCost must be between 1 and 100"))
+		return res.FailAt(3, shared.Errors.InvalidValue("Time cost must be between 1 and 100"))
 	}
 
 	if threadsRaw < argon2idThreadsMin || threadsRaw > argon2idThreadsMax {
-		return res.FailAt(5, shared.Errors.InvalidValue("threads must be between 1 and 255"))
+		return res.FailAt(5, shared.Errors.InvalidValue("Thread count must be between 1 and 255"))
 	}
 
 	// The block count m' is m rounded down to a multiple of 4p, which the algorithm
 	// applies internally
 
 	if memoryRaw < argon2idMinMemoryPerThread*threadsRaw || memoryRaw > argon2idMemoryMaxKiB {
-		return res.FailAt(4, shared.Errors.InvalidValue("memoryKiB must be between 8 times threads and 2 * 1024 * 1024"))
+		return res.FailAt(4, shared.Errors.InvalidValue("Memory must be between 8 times the thread count and 2 * 1024 * 1024"))
 	}
 
 	if keyLenRaw < argon2idKeyLenMin || keyLenRaw > argon2idKeyLenMax {
-		return res.FailAt(6, shared.Errors.InvalidValue("keyLen must be between 4 and 65536"))
+		return res.FailAt(6, shared.Errors.InvalidValue("Key length must be between 4 and 65536"))
 	}
 
 	key := argon2.IDKey([]byte(password.Value), salt.Data, uint32(timeRaw), uint32(memoryRaw), uint8(threadsRaw), uint32(keyLenRaw))

@@ -17,23 +17,34 @@ var TLSSERVER = "tls-server";
 
 var TLSCLIENT = "tls-client";
 
-#@ <TLSFORCE13>
-#@ (2026-12-06)
-#@ Forces the use of TLS 1.3 when ''true'', ''false'' sets TLS 1.2 as the minimum
-#@ enforced version
+#@ <TLS12>
+#@ (2026-12-11)
+#@ TLS Version 1.2
 
-var TLSFORCE13 = true;
+var TLS12 = 1.2;
+
+#@ <TLS13>
+#@ (2026-12-11)
+#@ TLS Version 1.3
+
+var TLS13 = 1.3;
+
+#@ <TLSMINVERSION>
+#@ (2026-12-11)
+#@ The minimum enforced TLS version
+
+var TLSMINVERSION = TLS13;
 
 #@ <TlsOpen(host, port, verify)>
-#@ V-1.0.1 (2026-12-06)
+#@ V-1.0.1 (2026-12-11)
 #@
 #@ Opens a TLS connection to ''host'' on ''port''. Set ''verify'' to ''false''
-#@ to skip certificate verification. The TLS version is controlled by
-#@ ''TLSFORCE13''. Returns a TLS handle on success, ''err'' on failure.
+#@ to skip certificate verification. The minimum TLS version is controlled by
+#@ ''TLSMINVERSION''. Returns a TLS handle on success, ''err'' on failure.
 
 func TlsOpen(host, port, verify)
 {
-	return _tls_open_(host, port, verify, TLSFORCE13);
+	return _tls_open_(host, port, verify, TLSMINVERSION);
 }
 
 #@ <TlsRead(handle, maxBytes)>
@@ -73,8 +84,8 @@ func TlsClose(handle)
 #@ V-1.0.2 (2026-12-06)
 #@
 #@ Accepts a TLS connection on server ''socketHandle'' using certificates at
-#@ ''certPath'' and ''keyPath''. The TLS version is controlled by
-#@ ''TLSFORCE13''. Returns a TLS handle on success, ''err'' on failure.
+#@ ''certPath'' and ''keyPath''. The minimum TLS version is controlled by
+#@ ''TLSMINVERSION''. Returns a TLS handle on success, ''err'' on failure.
 
 func TlsAccept(socketHandle, certPath, keyPath)
 {
@@ -86,18 +97,18 @@ func TlsAccept(socketHandle, certPath, keyPath)
 }
 
 #@ <TlsUpgrade(socketHandle, certPath, keyPath)>
-#@ V-1.0.1 (2026-12-06)
+#@ V-1.0.1 (2026-12-11)
 #@
 #@ Upgrades an already-accepted TCP ''socketHandle'' to TLS using certificates
 #@ at ''certPath'' and ''keyPath''. Performs only the TLS handshake. The caller
 #@ is responsible for the TCP accept via ''saccept(serverHandle)''. The plain
-#@ socket handle is consumed and no longer valid after this call. The TLS
-#@ version is controlled by ''TLSFORCE13''. Returns a TLS handle on success,
+#@ socket handle is consumed and no longer valid after this call. The minimum TLS
+#@ version is controlled by ''TLSMINVERSION''. Returns a TLS handle on success,
 #@ ''err'' on failure.
 
 func TlsUpgrade(socketHandle, certPath, keyPath)
 {
-	return _tls_upgrade_(socketHandle, certPath, keyPath, TLSFORCE13);
+	return _tls_upgrade_(socketHandle, certPath, keyPath, TLSMINVERSION);
 }
 
 #@ <TlsInfo(handle)>

@@ -21,7 +21,7 @@ func tlsopenFunction(args []values.Value, ctx values.Ctx) values.RuntimeResult {
 
 	if len(args) != 4 {
 		return res.Fail(
-			shared.Errors.InvalidArgCountWithHint(optional.Prefixed(OptionalName, "open"), 4, "host, port, verify, forceTls13"))
+			shared.Errors.InvalidArgCountWithHint(optional.Prefixed(OptionalName, "open"), 4, "host, port, verify, minVersion"))
 	}
 
 	hostStr, ok := values.AsString(args[0])
@@ -62,22 +62,24 @@ func tlsopenFunction(args []values.Value, ctx values.Ctx) values.RuntimeResult {
 
 	verify := verifyArg.IsTrue()
 
-	forceTls13Arg := args[3]
+	minVersionArg := args[3]
 
-	if !forceTls13Arg.IsNumber() {
+	if !minVersionArg.IsNumber() {
 		return res.FailAt(4,
 			shared.Errors.InvalidArgTypePositionalWithHint(
-				optional.Prefixed(OptionalName, "open"), shared.PositionFourth, shared.TypeNumber, "forceTls13"))
+				optional.Prefixed(OptionalName, "open"), shared.PositionFourth, shared.TypeNumber, "minVersion"))
 	}
 
-	forceTls13 := forceTls13Arg.IsTrue()
+	minVersion := minVersionArg.AsFloat()
 
 	tlsConfig := &tls.Config{
 		InsecureSkipVerify: !verify,
 		ServerName:         hostStr.Value,
 	}
 
-	applyVersionPolicy(tlsConfig, forceTls13)
+	if !applyMinVersion(tlsConfig, minVersion) {
+		return res.FailAt(4, shared.Errors.InvalidValue("Minimum version must be 1.2 or 1.3"))
+	}
 
 	address := net.JoinHostPort(hostStr.Value, strconv.Itoa(port))
 	conn, err := tls.Dial("tcp", address, tlsConfig)
