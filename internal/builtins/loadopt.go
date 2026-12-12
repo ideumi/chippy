@@ -15,6 +15,7 @@ import (
 
 	// Import optionals to trigger their init()
 	_ "chip-go/internal/optional/base64"
+	_ "chip-go/internal/optional/crypto"
 	_ "chip-go/internal/optional/hash"
 	_ "chip-go/internal/optional/http"
 	_ "chip-go/internal/optional/json"

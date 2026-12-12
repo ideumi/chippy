@@ -18,10 +18,10 @@ import (
 func tlsupgradeFunction(args []values.Value, ctx values.Ctx) values.RuntimeResult {
 	res := values.NewRuntimeResult()
 
-	if len(args) != 3 {
+	if len(args) != 4 {
 		return res.Fail(
 			shared.Errors.InvalidArgCountWithHint(
-				optional.Prefixed(OptionalName, "upgrade"), 3, "socketHandle, certPath, keyPath"))
+				optional.Prefixed(OptionalName, "upgrade"), 4, "socketHandle, certPath, keyPath, minVersion"))
 	}
 
 	handleNum := args[0]
@@ -46,6 +46,22 @@ func tlsupgradeFunction(args []values.Value, ctx values.Ctx) values.RuntimeResul
 		return res.FailAt(3,
 			shared.Errors.InvalidArgTypePositionalWithHint(
 				optional.Prefixed(OptionalName, "upgrade"), shared.PositionThird, shared.TypeString, "keyPath"))
+	}
+
+	minVersionArg := args[3]
+
+	if !minVersionArg.IsNumber() {
+		return res.FailAt(4,
+			shared.Errors.InvalidArgTypePositionalWithHint(
+				optional.Prefixed(OptionalName, "upgrade"), shared.PositionFourth, shared.TypeNumber, "minVersion"))
+	}
+
+	minVersion := minVersionArg.AsFloat()
+
+	tlsConfig := &tls.Config{}
+
+	if !applyMinVersion(tlsConfig, minVersion) {
+		return res.FailAt(4, shared.Errors.InvalidValue("Minimum version must be 1.2 or 1.3"))
 	}
 
 	handle64, err := handleNum.AsInt()
@@ -81,9 +97,7 @@ func tlsupgradeFunction(args []values.Value, ctx values.Ctx) values.RuntimeResul
 		return res.Success(values.NewString(constants.STR_ERR))
 	}
 
-	tlsConfig := &tls.Config{
-		Certificates: []tls.Certificate{cert},
-	}
+	tlsConfig.Certificates = []tls.Certificate{cert}
 
 	tlsConn := tls.Server(socket.Conn, tlsConfig)
 

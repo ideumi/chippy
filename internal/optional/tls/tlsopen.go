@@ -19,9 +19,9 @@ import (
 func tlsopenFunction(args []values.Value, ctx values.Ctx) values.RuntimeResult {
 	res := values.NewRuntimeResult()
 
-	if len(args) != 3 {
+	if len(args) != 4 {
 		return res.Fail(
-			shared.Errors.InvalidArgCountWithHint(optional.Prefixed(OptionalName, "open"), 3, "host, port, verify"))
+			shared.Errors.InvalidArgCountWithHint(optional.Prefixed(OptionalName, "open"), 4, "host, port, verify, minVersion"))
 	}
 
 	hostStr, ok := values.AsString(args[0])
@@ -52,21 +52,33 @@ func tlsopenFunction(args []values.Value, ctx values.Ctx) values.RuntimeResult {
 		return res.FailAt(2, shared.Errors.InvalidValue("Port must be between 1 and 65535"))
 	}
 
-	verify := true
+	verifyArg := args[2]
 
-	if str, ok := values.AsString(args[2]); ok {
-		if str.Value == "false" || str.Value == "" {
-			verify = false
-		}
-	} else if args[2].IsNumber() {
-		if !args[2].IsTrue() {
-			verify = false
-		}
+	if !verifyArg.IsNumber() {
+		return res.FailAt(3,
+			shared.Errors.InvalidArgTypePositionalWithHint(
+				optional.Prefixed(OptionalName, "open"), shared.PositionThird, shared.TypeNumber, "verify"))
 	}
+
+	verify := verifyArg.IsTrue()
+
+	minVersionArg := args[3]
+
+	if !minVersionArg.IsNumber() {
+		return res.FailAt(4,
+			shared.Errors.InvalidArgTypePositionalWithHint(
+				optional.Prefixed(OptionalName, "open"), shared.PositionFourth, shared.TypeNumber, "minVersion"))
+	}
+
+	minVersion := minVersionArg.AsFloat()
 
 	tlsConfig := &tls.Config{
 		InsecureSkipVerify: !verify,
 		ServerName:         hostStr.Value,
+	}
+
+	if !applyMinVersion(tlsConfig, minVersion) {
+		return res.FailAt(4, shared.Errors.InvalidValue("Minimum version must be 1.2 or 1.3"))
 	}
 
 	address := net.JoinHostPort(hostStr.Value, strconv.Itoa(port))

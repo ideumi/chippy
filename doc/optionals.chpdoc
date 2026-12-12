@@ -23,3 +23,5 @@ See ''chippy doc loadopt'', ''chippy doc builtins'' and ''chippy doc corelib''.
 ''regex'' - Abstracted by ''libregex.chh''
 
 ''base64'' - Abstracted by ''libbase64.chh''
+
+''crypto'' - Abstracted by ''libcrypto.chh''

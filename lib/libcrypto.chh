@@ -1,0 +1,52 @@
+#!/usr/bin/chippy
+#
+# corelib - libcrypto.chh
+#
+
+loadopt("crypto");
+
+#@ <AesGcmEncrypt(key, data, aad)>
+#@ V-1.0.0 (2026-12-04)
+#@
+#@ Encrypts ''data'' with AES-256 in Galois/Counter Mode (GCM). ''key'' must be
+#@ exactly 32 bytes. A fresh random nonce is generated per call, so a key must
+#@ not encrypt more than ''2^32'' messages. ''aad'' is additional data that is
+#@ authenticated but not encrypted and must match at decryption. Returns
+#@ ''nonce + ciphertext + tag'' as bytes.
+#@
+#@ See: https://csrc.nist.gov/pubs/sp/800/38/d/final.
+
+func AesGcmEncrypt(key, data, aad)
+{
+	return _crypto_aesgcm_encrypt_(key, data, aad);
+}
+
+#@ <AesGcmDecrypt(key, data, aad)>
+#@ V-1.0.0 (2026-12-04)
+#@
+#@ Decrypts ''data'' produced by ''AesGcmEncrypt''. ''key'' must be exactly 32
+#@ bytes. ''aad'' must equal the ''aad'' passed to encryption. Returns the
+#@ plaintext as bytes on success or ''err'' on short input, tag mismatch, or
+#@ ''aad'' mismatch.
+#@
+#@ See: https://csrc.nist.gov/pubs/sp/800/38/d/final.
+
+func AesGcmDecrypt(key, data, aad)
+{
+	return _crypto_aesgcm_decrypt_(key, data, aad);
+}
+
+#@ <Argon2id(password, salt, timeCost, memoryKiB, threads, keyLen)>
+#@ V-1.0.0 (2026-12-04)
+#@
+#@ Derives ''keyLen'' bytes from ''password'' using Argon2id. ''salt'' should be
+#@ random bytes. ''timeCost'' is 1 to 100. ''memoryKiB'' is 8 times ''threads''
+#@ to ''2 * 1024 * 1024''. ''threads'' is 1 to 255. ''keyLen'' is 4 to ''64 * 1024''.
+#@ Returns the key as bytes.
+#@
+#@ See: https://datatracker.ietf.org/doc/html/rfc9106 (3.1).
+
+func Argon2id(password, salt, timeCost, memoryKiB, threads, keyLen)
+{
+	return _crypto_argon2id_(password, salt, timeCost, memoryKiB, threads, keyLen);
+}

@@ -74,4 +74,5 @@ const (
 	PositionThird  = "third"
 	PositionFourth = "fourth"
 	PositionFifth  = "fifth"
+	PositionSixth  = "sixth"
 )

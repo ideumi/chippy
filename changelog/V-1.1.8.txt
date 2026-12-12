@@ -1,0 +1,37 @@
+What's New:
+
+	- optionals:
+		- added crypto optional
+		- tls:
+			- _tls_open_(host, port, verify, minVersion) now takes a minVersion argument
+			- _tls_upgrade_(socketHandle, certPath, keyPath, minVersion) now takes a minVersion argument
+
+	- corelib:
+		- added libcrypto.chh
+			- AesGcmEncrypt(key, data, aad)
+			- AesGcmDecrypt(key, data, aad)
+			- Argon2id(password, salt, timeCost, memoryKiB, threads, keyLen)
+
+		- libhttp.chh: HttpServeTLS(port, certPath, keyPath, handler, state) the request map now includes version, cipherSuite and group
+
+		- libtls.chh:
+			- added TLS12, TLS13 and TLSMINVERSION
+			- TlsInfo(handle) now also reports version, cipherSuite and group
+			- TlsInfo(handle) now returns err when the connection details cannot be determined
+
+	- tests:
+		- added tests for libcrypto.chh
+
+	- misc:
+		- server/tls updated to display version, cipherSuite and group
+
+	- other:
+		- go.mod bumped to 1.27.5
+		- some consistency fixes
+		- upgraded modules
+
+FYI Breaking:
+
+	- libtls.chh now enforces TLS 1.3 by default
+		- See TLSMINVERSION in libtls.chh
+		- This also applies to libhttp.chh, to restore the old behaviour as it was in V-1.1.7, set TLSMINVERSION = TLS12
