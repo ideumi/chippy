@@ -1,0 +1,39 @@
+What's New:
+
+	- corelib:
+		- libhttp.chh:
+			- added HTTPREADCHUNK, HTTPHEADERMAX, HTTPINFOMAX, HTTPREDIRECTMAX and HTTPTERMINATOR
+
+			- bug: the entire request or response body was buffered in a single read sized by the Content-Length header
+			- bug: reading headers rescanned the whole buffer from the start on every read
+			- bug: skipping 1xx informational responses rescanned the whole buffer from the start on every read
+			- bug: a peer could keep the client looping by sending endless 1xx informational responses
+			- bug: HttpDownloadToFile(url, filename) could write data from non-2xx responses to disk
+
+		- libtls.chh:
+			- added TLSVERIFY
+			- updated TlsOpen(host, port) to no longer take a verify argument
+
+	- builtins:
+		- getch(): improved escape sequence collection
+
+	- modena:
+		- bug: indexing or converting a string with invalid UTF-8 could cause a crash
+
+	- parser:
+		- bug: deeply nested expressions could crash the parser
+			- depth is now limited to 100000 parser depth units
+
+FYI Breaking:
+
+	- parser:
+		- expressions nested beyond 100000 parser depth units now fail to parse with a syntax error
+
+	- libhttp.chh:
+		- received headers larger than HTTPHEADERMAX now return err
+		- the read limit for 1xx informational responses is now HTTPHEADERMAX
+		- more than HTTPINFOMAX consecutive 1xx informational responses now return err
+		- HttpDownloadToFile(url, filename) now returns err for non-2xx responses
+
+	- libtls.chh:
+		- TlsOpen(host, port) no longer takes a verify argument, see TLSVERIFY
