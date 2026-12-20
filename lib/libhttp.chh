@@ -903,7 +903,7 @@ func HttpRequestFollow(method, url, headers, body, maxRedirects)
 }
 
 #@ <HttpDownloadToFile(url, filename)>
-#@ V-1.0.0 (2026-01-08)
+#@ V-1.0.1 (2026-12-20)
 #@
 #@ Downloads content from ''url'' and saves it to ''filename''. Returns ''ok''
 #@ on success, ''err'' on failure.
@@ -913,6 +913,10 @@ func HttpDownloadToFile(url, filename)
 	var response = HttpGet(url, []);
 
 	if iserr(response) { return err; }
+
+	var statusCode = response["statusCode"];
+
+	if statusCode < 200 or statusCode >= 300 { return err; }
 
 	var body = response["body"];
 	var file = fopen(filename, "w");
