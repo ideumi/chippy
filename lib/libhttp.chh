@@ -10,10 +10,40 @@ load("libtls.chh");
 load("libstrings.chh");
 
 #@ <HTTPMAXSIZE>
-#@ (2026-11-22)
-#@ Maximum size in bytes of one HTTP request or response read from the peer
+#@ (2026-12-20)
+#@ Maximum size in bytes of one HTTP request or response body read from the peer
 
 var HTTPMAXSIZE = 64 * 1024 * 1024;
+
+#@ <HTTPREADCHUNK>
+#@ (2026-12-17)
+#@ Maximum bytes requested per single read while accumulating data from a peer
+
+var HTTPREADCHUNK = 64 * 1024;
+
+#@ <HTTPHEADERMAX>
+#@ (2026-12-17)
+#@ Maximum total size of received headers
+
+var HTTPHEADERMAX = 1024 * 1024;
+
+#@ <HTTPINFOMAX>
+#@ (2026-12-20)
+#@ Maximum number of consecutive 1xx informational responses to process
+
+var HTTPINFOMAX = 10;
+
+#@ <HTTPREDIRECTMAX>
+#@ (2026-12-20)
+#@ Maximum number of redirects that are automatically followed
+
+var HTTPREDIRECTMAX = 10;
+
+#@ <HTTPTERMINATOR>
+#@ (2026-12-20)
+#@ CRLF blank line pair which terminates a header block
+
+var HTTPTERMINATOR = "\r\n\r\n";
 
 #@ <HttpGet(url, headers)>
 #@ V-1.0.1 (2026-01-22)
@@ -115,7 +145,7 @@ func HttpPostNoRedirect(url, headers, body)
 
 func HttpRequest(method, url, headers, body)
 {
-	return HttpRequestFollow(method, url, headers, body, 10);
+	return HttpRequestFollow(method, url, headers, body, HTTPREDIRECTMAX);
 }
 
 # <_HttpBracketHost_(host)>
@@ -375,28 +405,60 @@ func _HttpPackBody_(body)
 	return pack(str(body));
 }
 
-# <_HttpReadHeaders_(conn, isTLS, bufSize)>
-# V-1.0.0 (2026-03-12)
+# <_HttpReadHeaders_(conn, isTLS, buf, maxHeaderSize)>
+# V-1.0.1 (2026-12-20)
 #
-# Reads from ''conn'' until the HTTP header terminator is found. Uses ''bufSize''
-# for each read chunk. Returns the raw bytes read, or ''err'' if the connection
-# closes before headers are complete.
+# Appends data read from ''conn'' to ''buf'' until ''HTTPTERMINATOR'' is found.
+# Returns the accumulated bytes, or ''err'' on failure.
 
-func _HttpReadHeaders_(conn, isTLS, bufSize)
+func _HttpReadHeaders_(conn, isTLS, buf, maxHeaderSize)
 {
-	var buf = b[];
+	if len(buf) > maxHeaderSize { return err; }
+
+	var termBytes = pack(HTTPTERMINATOR);
+
+	if not iserr(indexof(buf, termBytes)) { return buf; }
+
+	var overlap = b[];
+	var bufLen = len(buf);
+
+	if bufLen > 0
+	{
+		var tailStart = bufLen - (len(termBytes) - 1) + 1;
+
+		if tailStart < 1 { tailStart = 1; }
+
+		overlap = slice(buf, tailStart, bufLen);
+	}
 
 	while true
 	{
-		var chunk = _HttpRead_(conn, isTLS, bufSize);
+		var chunk = _HttpRead_(conn, isTLS, HTTPREADCHUNK);
 
 		if iserr(chunk) or len(chunk) == 0 { break; }
 
 		buf = buf + chunk;
 
-		if len(buf) > HTTPMAXSIZE { return err; }
+		var scan = overlap + chunk;
+		var scanLen = len(scan);
+		var termPos = indexof(scan, termBytes);
 
-		if not iserr(indexof(unpack(buf), "\r\n\r\n")) { return buf; }
+		if not iserr(termPos)
+		{
+			var headerSize = len(buf) - scanLen + termPos + len(termBytes) - 1;
+
+			if headerSize > maxHeaderSize { return err; }
+
+			return buf;
+		}
+
+		if len(buf) > maxHeaderSize { return err; }
+
+		var overlapKeep = len(termBytes) - 1;
+
+		if scanLen < overlapKeep { overlapKeep = scanLen; }
+
+		overlap = slice(scan, scanLen - overlapKeep + 1, scanLen);
 	}
 
 	return err;
@@ -527,7 +589,7 @@ func _HttpParseHex_(hexString)
 }
 
 # <_HttpReadChunkedBody_(conn, isTLS, responseBytes, currentBody)>
-# V-1.0.0 (2026-08-11)
+# V-1.0.1 (2026-12-20)
 #
 # Reads chunk after chunk from ''conn'' and stops at the zero-size chunk that
 # ends the body. Anything after a ";" in the size line is discarded. Returns
@@ -557,7 +619,7 @@ func _HttpReadChunkedBody_(conn, isTLS, responseBytes, currentBody)
 
 			if not iserr(crlfBytePos) { break; }
 
-			var chunk = _HttpRead_(conn, isTLS, 4096);
+			var chunk = _HttpRead_(conn, isTLS, HTTPREADCHUNK);
 
 			if iserr(chunk) or len(chunk) == 0 { break; }
 
@@ -586,7 +648,7 @@ func _HttpReadChunkedBody_(conn, isTLS, responseBytes, currentBody)
 
 		while len(currentBody) < needed
 		{
-			var chunk = _HttpRead_(conn, isTLS, 4096);
+			var chunk = _HttpRead_(conn, isTLS, HTTPREADCHUNK);
 
 			if iserr(chunk) or len(chunk) == 0 { break; }
 
@@ -606,7 +668,7 @@ func _HttpReadChunkedBody_(conn, isTLS, responseBytes, currentBody)
 }
 
 # <_HttpReadBody_(conn, isTLS, responseBytes, currentBody, length)>
-# V-1.0.0 (2026-08-11)
+# V-1.0.1 (2026-12-17)
 #
 # Reads from ''conn'' until the response body is complete. A known Content-Length
 # reads exactly that many bytes, a chunked body reads until the terminating chunk,
@@ -624,7 +686,11 @@ func _HttpReadBody_(conn, isTLS, responseBytes, currentBody, length)
 
 		while bodyBytesNeeded > 0
 		{
-			var chunk = _HttpRead_(conn, isTLS, bodyBytesNeeded);
+			var readSize = bodyBytesNeeded;
+
+			if readSize > HTTPREADCHUNK { readSize = HTTPREADCHUNK; }
+
+			var chunk = _HttpRead_(conn, isTLS, readSize);
 
 			if iserr(chunk) or len(chunk) == 0 { break; }
 
@@ -645,7 +711,7 @@ func _HttpReadBody_(conn, isTLS, responseBytes, currentBody, length)
 
 	while true
 	{
-		var chunk = _HttpRead_(conn, isTLS, 4096);
+		var chunk = _HttpRead_(conn, isTLS, HTTPREADCHUNK);
 
 		if iserr(chunk) or len(chunk) == 0 { break; }
 
@@ -707,7 +773,7 @@ func _HttpFollowRedirect_(response, method, url, headers, body, maxRedirects)
 }
 
 #@ <HttpRequestFollow(method, url, headers, body, maxRedirects)>
-#@ V-1.0.3 (2026-08-11)
+#@ V-1.0.4 (2026-12-20)
 #@
 #@ Performs an HTTP request with redirect control. ''maxRedirects'' specifies
 #@ the maximum number of redirects to follow (0 to disable). When the limit is
@@ -732,7 +798,7 @@ func HttpRequestFollow(method, url, headers, body, maxRedirects)
 	var isTLS = prepared["isTLS"];
 	var conn = err;
 
-	if isTLS { conn = TlsOpen(prepared["host"], prepared["port"], true); }
+	if isTLS { conn = TlsOpen(prepared["host"], prepared["port"]); }
 	else { conn = sopen(prepared["host"], prepared["port"], SOCKTCP); }
 
 	if iserr(conn) { return err; }
@@ -745,7 +811,7 @@ func HttpRequestFollow(method, url, headers, body, maxRedirects)
 		return err;
 	}
 
-	var responseBytes = _HttpReadHeaders_(conn, isTLS, 1024);
+	var responseBytes = _HttpReadHeaders_(conn, isTLS, b[], HTTPHEADERMAX);
 
 	if iserr(responseBytes)
 	{
@@ -762,27 +828,24 @@ func HttpRequestFollow(method, url, headers, body, maxRedirects)
 	}
 
 	# RFC 9110 15.2: skip 1xx informational responses
+	var infoCount = 0;
+
 	while parsedResp["statusCode"] >= 100 and parsedResp["statusCode"] < 200
 	{
-		responseBytes = parsedResp["body"];
+		infoCount = infoCount + 1;
 
-		while iserr(indexof(unpack(responseBytes), "\r\n\r\n"))
+		if infoCount > HTTPINFOMAX
 		{
-			var chunk = _HttpRead_(conn, isTLS, 1024);
+			_HttpClose_(conn, isTLS);
+			return err;
+		}
 
-			if iserr(chunk) or len(chunk) == 0
-			{
-				_HttpClose_(conn, isTLS);
-				return err;
-			}
+		responseBytes = _HttpReadHeaders_(conn, isTLS, parsedResp["body"], HTTPHEADERMAX);
 
-			responseBytes = responseBytes + chunk;
-
-			if len(responseBytes) > HTTPMAXSIZE
-			{
-				_HttpClose_(conn, isTLS);
-				return err;
-			}
+		if iserr(responseBytes)
+		{
+			_HttpClose_(conn, isTLS);
+			return err;
 		}
 
 		parsedResp = _http_parseresponse_(responseBytes);
@@ -866,19 +929,19 @@ func HttpDownloadToFile(url, filename)
 }
 
 # <_HttpReadRequest_(conn, isTLS)>
-# V-1.0.1 (2026-08-11)
+# V-1.0.2 (2026-12-17)
 #
 # Reads a complete HTTP request from ''conn''. Returns the raw request bytes, or
 # ''err'' on failure.
 
 func _HttpReadRequest_(conn, isTLS)
 {
-	var requestBytes = _HttpReadHeaders_(conn, isTLS, 4096);
+	var requestBytes = _HttpReadHeaders_(conn, isTLS, b[], HTTPHEADERMAX);
 
 	if iserr(requestBytes) { return err; }
 
 	var reqStr = unpack(requestBytes);
-	var headerEndPos = indexof(reqStr, "\r\n\r\n");
+	var headerEndPos = indexof(reqStr, HTTPTERMINATOR);
 	var headerSection = slice(reqStr, 1, headerEndPos - 1);
 	var headerLines = split(headerSection, "\r\n");
 	var contentLength = 0;
@@ -905,12 +968,16 @@ func _HttpReadRequest_(conn, isTLS)
 	}
 
 	var headerByteLen = len(pack(headerSection));
-	var bodyBytesOverread = len(requestBytes) - (headerByteLen + 4);
+	var bodyBytesOverread = len(requestBytes) - (headerByteLen + len(HTTPTERMINATOR));
 	var bodyNeeded = contentLength - bodyBytesOverread;
 
 	while bodyNeeded > 0
 	{
-		var chunk = _HttpRead_(conn, isTLS, bodyNeeded);
+		var readSize = bodyNeeded;
+
+		if readSize > HTTPREADCHUNK { readSize = HTTPREADCHUNK; }
+
+		var chunk = _HttpRead_(conn, isTLS, readSize);
 
 		if iserr(chunk) or len(chunk) == 0 { break; }
 
@@ -1293,7 +1360,7 @@ func HttpFormatRequest(method, path, headers, body)
 func HttpParseRequest(requestBytes)
 {
 	var requestStr = unpack(requestBytes);
-	var headerEndPos = indexof(requestStr, "\r\n\r\n");
+	var headerEndPos = indexof(requestStr, HTTPTERMINATOR);
 
 	if iserr(headerEndPos) { return err; }
 
@@ -1332,7 +1399,7 @@ func HttpParseRequest(requestBytes)
 	# pack() for true byte length
 	var body = b[];
 	var headerByteLen = len(pack(headerSection));
-	var bodyStartByte = headerByteLen + 5;
+	var bodyStartByte = headerByteLen + len(HTTPTERMINATOR) + 1;
 
 	if bodyStartByte <= len(requestBytes)
 	{
