@@ -29,6 +29,8 @@ type Parser struct {
 	tokens     []*lexer.Token
 	tokIdx     int
 	currentTok *lexer.Token
+	depth      int
+	depthErr   error
 }
 
 func NewParser(tokens []*lexer.Token) *Parser {
@@ -86,6 +88,11 @@ func (p *Parser) peekPastWhitespace() *lexer.Token {
 
 func (p *Parser) Parse() *ParseResult {
 	res := p.statements()
+
+	if p.depthErr != nil {
+		return NewParseResult().Failure(p.depthErr)
+	}
+
 	if res.error != nil {
 		return res
 	}
@@ -307,6 +314,17 @@ func (p *Parser) bitwiseExpr() *ParseResult {
 }
 
 func (p *Parser) compExpr() *ParseResult {
+	if p.depth++; p.depth > constants.LIMIT_PARSE_DEPTH {
+		p.depthErr = errors.NewInvalidSyntaxError(
+			p.currentTok.PosStart, p.currentTok.PosEnd,
+			"Expression is nested too deeply",
+		)
+
+		return NewParseResult().Failure(p.depthErr)
+	}
+
+	defer func() { p.depth-- }()
+
 	res := NewParseResult()
 
 	if p.currentTok.Matches(constants.TT_KEYWORD, "not") {
@@ -349,6 +367,17 @@ func (p *Parser) term() *ParseResult {
 }
 
 func (p *Parser) factor() *ParseResult {
+	if p.depth++; p.depth > constants.LIMIT_PARSE_DEPTH {
+		p.depthErr = errors.NewInvalidSyntaxError(
+			p.currentTok.PosStart, p.currentTok.PosEnd,
+			"Expression is nested too deeply",
+		)
+
+		return NewParseResult().Failure(p.depthErr)
+	}
+
+	defer func() { p.depth-- }()
+
 	res := NewParseResult()
 	tok := p.currentTok
 
@@ -506,6 +535,17 @@ func (p *Parser) call() *ParseResult {
 }
 
 func (p *Parser) atom() *ParseResult {
+	if p.depth++; p.depth > constants.LIMIT_PARSE_DEPTH {
+		p.depthErr = errors.NewInvalidSyntaxError(
+			p.currentTok.PosStart, p.currentTok.PosEnd,
+			"Expression is nested too deeply",
+		)
+
+		return NewParseResult().Failure(p.depthErr)
+	}
+
+	defer func() { p.depth-- }()
+
 	res := NewParseResult()
 	tok := p.currentTok
 
@@ -931,6 +971,17 @@ func (p *Parser) ifExpr() *ParseResult {
 }
 
 func (p *Parser) ifExprCases(caseKeyword string) *ParseResult {
+	if p.depth++; p.depth > constants.LIMIT_PARSE_DEPTH {
+		p.depthErr = errors.NewInvalidSyntaxError(
+			p.currentTok.PosStart, p.currentTok.PosEnd,
+			"Expression is nested too deeply",
+		)
+
+		return NewParseResult().Failure(p.depthErr)
+	}
+
+	defer func() { p.depth-- }()
+
 	res := NewParseResult()
 	cases := []ast.IfCase{}
 	var elseCase ast.Node
