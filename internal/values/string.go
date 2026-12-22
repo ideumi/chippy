@@ -55,7 +55,7 @@ func (s *String) RuneAt(index int) (Value, bool) {
 		return Value{}, false
 	}
 
-	if s.IsASCII() {
+	if s.IsASCII() && s.Value[index-1] < utf8.RuneSelf {
 		return singleASCII[s.Value[index-1]], true
 	}
 
@@ -110,7 +110,7 @@ func (s *String) RuneSlice(start, end int) Value {
 func (s *String) Runes() []Value {
 	elements := make([]Value, 0, s.runes)
 
-	if s.IsASCII() {
+	if s.IsASCII() && utf8.ValidString(s.Value) {
 		for index := 0; index < len(s.Value); index++ {
 			elements = append(elements, singleASCII[s.Value[index]])
 		}

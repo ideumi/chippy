@@ -15,7 +15,6 @@ import (
 	"chip-go/internal/constants"
 	"chip-go/internal/values"
 	"os"
-	"time"
 
 	"golang.org/x/sys/unix"
 	"golang.org/x/term"
@@ -53,35 +52,22 @@ func getchSequence() ([]byte, error) {
 
 	// Escape sequences
 	if firstByte == 27 && bytesRead < len(buffer) {
-		err := unix.SetNonblock(fd, true)
+		for bytesRead < len(buffer) {
+			pfd := unix.PollFd{Fd: int32(fd), Events: unix.POLLIN}
 
-		if err == nil {
-			defer unix.SetNonblock(fd, false)
+			ready, pollErr := unix.Poll([]unix.PollFd{pfd}, 0)
 
-			// More bytes
-			timeout := time.NewTimer(100 * time.Millisecond)
-
-			defer timeout.Stop()
-
-			done := make(chan bool, 1)
-			go func() {
-				for bytesRead < len(buffer) {
-					readCount, err := os.Stdin.Read(buffer[bytesRead : bytesRead+1])
-
-					if err != nil || readCount == 0 {
-						break
-					}
-					bytesRead++
-				}
-				done <- true
-			}()
-
-			select {
-			case <-done:
-				// Got additional bytes
-			case <-timeout.C:
-				// Timeout reached
+			if pollErr != nil || ready == 0 {
+				break
 			}
+
+			readCount, readErr := os.Stdin.Read(buffer[bytesRead : bytesRead+1])
+
+			if readErr != nil || readCount == 0 {
+				break
+			}
+
+			bytesRead++
 		}
 	} else if (firstByte&0x80) != 0 && bytesRead < len(buffer) {
 		// Handle UTF8 multi byte characters

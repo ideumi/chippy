@@ -44,6 +44,8 @@ curl -fsSL https://codeberg.org/ideumi/chippy/raw/branch/main/scripts/net-instal
 - HTTP client
 - TLS sockets
 - Hashing (SHA-2, SHA-3 etc.)
+- Authenticated encryption (AES-256-GCM)
+- Password-based key derivation (Argon2id)
 - Regular expressions
 - Automated testing
 - ....

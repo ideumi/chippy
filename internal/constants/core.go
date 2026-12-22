@@ -9,7 +9,7 @@ package constants
 import "runtime"
 
 const (
-	VERSION_DATE = "2026-12-12"
+	VERSION_DATE = "2026-12-20"
 	HIST_FILE    = ".ChippyHistory"
 
 	CONTEXT_DISPLAY_NAME        = "<ChippyProgram>"
@@ -25,7 +25,7 @@ const (
 
 	CHIPPY_SHEBANG = "#!/usr/bin/chippy"
 
-	STR_LPLVR = "1.1.8"
+	STR_LPLVR = "1.1.9"
 	STR_LPLCN = "rixosa"
 	STR_LPLOS = runtime.GOOS
 	STR_LPLAR = runtime.GOARCH

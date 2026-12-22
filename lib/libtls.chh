@@ -35,16 +35,23 @@ var TLS13 = 1.3;
 
 var TLSMINVERSION = TLS13;
 
-#@ <TlsOpen(host, port, verify)>
-#@ V-1.0.1 (2026-12-11)
-#@
-#@ Opens a TLS connection to ''host'' on ''port''. Set ''verify'' to ''false''
-#@ to skip certificate verification. The minimum TLS version is controlled by
-#@ ''TLSMINVERSION''. Returns a TLS handle on success, ''err'' on failure.
+#@ <TLSVERIFY>
+#@ (2026-12-17)
+#@ Whether the peer's certificate chain and host name are verified
 
-func TlsOpen(host, port, verify)
+var TLSVERIFY = true;
+
+#@ <TlsOpen(host, port)>
+#@ V-1.0.2 (2026-12-17)
+#@
+#@ Opens a TLS connection to ''host'' on ''port''. Set ''TLSVERIFY'' to ''false''
+#@ to skip certificate chain and host name verification. The minimum TLS version
+#@ is controlled by ''TLSMINVERSION''. Returns a TLS handle on success, ''err''
+#@ on failure.
+
+func TlsOpen(host, port)
 {
-	return _tls_open_(host, port, verify, TLSMINVERSION);
+	return _tls_open_(host, port, TLSVERIFY, TLSMINVERSION);
 }
 
 #@ <TlsRead(handle, maxBytes)>
